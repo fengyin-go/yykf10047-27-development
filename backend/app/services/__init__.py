@@ -13,6 +13,7 @@ from app.services.deviation import DeviationService
 from app.services.temperature import TemperatureService
 from app.services.consumable import ConsumableService
 from app.services.specimen import SpecimenService
+from app.services.handover import HandoverVoucherModuleService, handover_service
 from app.services.culture import CultureService
 from app.services.sterilization import SterilizationService
 from app.services.solution import SolutionService
@@ -35,6 +36,10 @@ SERVICES: dict[str, BaseModuleService] = {
     "temperature": TemperatureService(),
     "consumable": ConsumableService(),
     "specimen": SpecimenService(),
+    # 交接补录凭证的统一资源契约；handover_voucher / supplement 为路径别名。
+    "handover": HandoverVoucherModuleService(),
+    "handover_voucher": HandoverVoucherModuleService(),
+    "supplement": HandoverVoucherModuleService(),
     "culture": CultureService(),
     "sterilization": SterilizationService(),
     "solution": SolutionService(),

@@ -94,5 +94,14 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
-    return ActionResult(ok=entry is not None, message=message, entry=entry)
+    outcome = service.run_action(entry_id, payload.action.strip(), payload)
+    entry, message = outcome[0], outcome[1]
+    data = outcome[2] if len(outcome) > 2 and isinstance(outcome[2], dict) else None
+    replayed = bool(outcome[3]) if len(outcome) > 3 else bool((data or {}).get("replayed"))
+    return ActionResult(
+        ok=entry is not None,
+        message=message,
+        entry=entry,
+        data=data,
+        replayed=replayed,
+    )

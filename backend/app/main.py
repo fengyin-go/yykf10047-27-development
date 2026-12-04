@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -12,7 +14,20 @@ from app.config import settings
 from app.routers import ROUTERS
 from app.store import store
 
-app = FastAPI(title="实验记录协作台", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # 启动时幂等就绪 S14/S15 交接补录初始场景；失败不阻断服务。
+    try:
+        from app.services.handover import handover_service
+
+        handover_service.load_scenario()
+    except Exception as exc:  # pragma: no cover - 启动兜底
+        print(f"[startup] 交接补录场景初始化跳过：{exc}")
+    yield
+
+
+app = FastAPI(title="实验记录协作台", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

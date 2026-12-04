@@ -60,6 +60,15 @@
             >
               {{ action }}
             </button>
+            <button
+              v-if="meta.key === 'sample'"
+              class="link"
+              type="button"
+              :data-testid="`sample-handover-row-${row.id}`"
+              @click="openSampleHandover(row)"
+            >
+              查看交接
+            </button>
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -69,6 +78,9 @@
         </tr>
       </tbody>
     </table></div>
+
+    <HandoverConsole v-if="meta.key === 'specimen'" embedded @changed="reload" />
+    <SampleHandoverPanel v-if="meta.key === 'sample'" :focus-code="sampleFocusCode" />
 
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
@@ -104,6 +116,8 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
+import HandoverConsole from '@/components/HandoverConsole.vue'
+import SampleHandoverPanel from '@/components/SampleHandoverPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,6 +129,7 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const sampleFocusCode = ref('')
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -174,6 +189,13 @@ async function runAction(action: string, row: EntryRow) {
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '操作失败'
   }
+}
+
+function openSampleHandover(row: EntryRow) {
+  sampleFocusCode.value = String(row['样本编号'] ?? '')
+  requestAnimationFrame(() => {
+    document.getElementById('sample-handover-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
 }
 
 let requestNumber = 0

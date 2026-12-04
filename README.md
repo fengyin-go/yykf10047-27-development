@@ -77,3 +77,37 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 交接补录（标本保存位置缺失，S14 / S15 场景）
+
+标本制作新增「交接补录凭证」流程，入口为前端导航 **样本交接清单**（`/handover`），
+标本制作页（`/specimen`）内嵌同一办理台，样本登记页（`/sample`）每行提供「查看交接」。
+
+领域逻辑全部在 `backend/app/services/handover.py`，专用路由在 `backend/app/routers/handover.py`；
+服务启动（lifespan）与 `POST /api/handover/scenario/load` 幂等载入初始场景：
+
+- `S14`：保存位置为「待补」，原经办人凭原交接单申请 A 位，接班人凭**更正交接单**申请 B 位；
+- `S15`：同样待补，但**只能接收 A 位**；A 位若被 S14 占用，S15 当班须等待。
+
+核心约定：
+
+- 登记凭证必须留存**原标本号**与**来源样本**；可用样本号经 `GET /api/specimen?来源样本=...`
+  或 `GET /api/handover/by-sample/{样本号}` 查到待补标本；无有效位置时交接为空且不能出具回执，
+  响应/页面会给出原因（含据原单判断 S15 当班能否办理）。
+- `POST /api/handover/requests` 提交补录申请，在单个 `BEGIN IMMEDIATE` 事务内判定：
+  同一标本同时只有一个在用位置（更正交接单可取代同标本旧申请并释放旧位），
+  同一位置不能重分给另一件标本；冲突申请落库为「冲突/已拒绝」失败项，
+  可经 `POST /api/handover/requests/{id}/continue` 凭**原单**继续（申请编号不变）。
+- 幂等：请求体 `幂等键/idempotency_key/request_id` 或 `Idempotency-Key` 头优先；
+  缺键时按业务内容指纹去重。丢失补录回包后原样重试返回第一次处理结果（`replayed: true`），
+  不重复建申请、不重复占位置。
+- 分配成功的补录结果同步到样本交接清单（`GET /api/handover/list`）；
+  交接员经 `POST /api/handover/list/{id}/receive` 按**实际接收位置**办理，生成不可变交接回执
+  （`GET /api/handover/receipts`）。回执快照当时实际接收地；
+  `POST /api/handover/specimens/{code}/relocate` 交接后调位只新增调位记录与新占用，不改旧回执。
+- 通用资源契约同样可用：`GET/POST /api/handover`（凭证模块）、
+  `POST /api/specimen/{id}/actions` 支持动作 `登记补录凭证 / 提交补录 / 办理交接 / 继续办理 / 调整位置`，
+  业务参数放在 `ActionPayload.values`，幂等键放在 `idempotency_key`。
+- 验收脚本：`scripts/verify_http.py`（真实 HTTP + 三线程并发，26 项断言）；
+  领域与契约测试：`backend/tests/test_handover_s14.py`（`pytest tests/`）。
+

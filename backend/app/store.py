@@ -69,10 +69,13 @@ class Store:
     def overview(self):
         with closing(self.connect()) as db:
             modules = []
-            for key, encoded in db.execute(
-                "SELECT name, records FROM modules ORDER BY name"
-            ):
-                rows = json.loads(encoded)
+            # 运营概览只汇总注册表内的业务模块；交接补录的内部台账集合
+            # （handover_voucher 等）由交接台自己的统计接口呈现。
+            for key in sorted(SEED_ROWS):
+                row = db.execute(
+                    "SELECT records FROM modules WHERE name=?", (key,)
+                ).fetchone()
+                rows = json.loads(row[0]) if row else []
                 modules.append(
                     dict(
                         name=key,
